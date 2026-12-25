@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PUNA SHOP – Catalog sản phẩm</title>
+<style>
+:root{--bg:#faf7f5;--card:#fff;--text:#2a2326;--muted:#8a7f84;--accent:#c2476b;--line:#eadfe3}
+@media (prefers-color-scheme: dark){:root{--bg:#1b1719;--card:#26202a;--text:#f3eef0;--muted:#a99da3;--accent:#e86a8f;--line:#3a3138}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{margin:0;font-size:20px;color:var(--accent);letter-spacing:.5px}
+header input{flex:1;min-width:160px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:15px}
+.links a{margin-left:8px;padding:7px 12px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#tabs{display:flex;gap:8px;padding:12px 16px;overflow-x:auto}
+#tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);padding:7px 14px;border-radius:999px;cursor:pointer;white-space:nowrap}
+#tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+#msg{margin:12px 16px;padding:12px 14px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--muted);font-size:14px;line-height:1.5}
+#msg.err{border-color:var(--accent);color:var(--text)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;padding:4px 16px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;transition:transform .15s}
+.card:hover{transform:translateY(-3px)}
+.thumb{aspect-ratio:1/1;background:var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.info{padding:10px 12px}
+.name{font-size:14px;font-weight:600;line-height:1.35;margin-bottom:4px}
+.price{color:var(--accent);font-weight:700}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:14px;z-index:20}
+#modal.open{display:flex}
+.box{background:var(--card);border-radius:14px;max-width:900px;width:100%;max-height:92vh;overflow:auto;display:grid;grid-template-columns:1.1fr 1fr}
+@media(max-width:700px){.box{grid-template-columns:1fr}}
+.gal{padding:14px}
+.main{aspect-ratio:1/1;background:var(--line);border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.main img,.main iframe{width:100%;height:100%;border:0;object-fit:contain}
+.thumbs{display:flex;gap:8px;margin-top:8px;overflow-x:auto}
+.thumbs div{flex:0 0 64px;height:64px;border-radius:8px;overflow:hidden;border:2px solid transparent;cursor:pointer;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:22px}
+.thumbs div.on{border-color:var(--accent)}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+.det{padding:18px 18px 18px 6px}
+@media(max-width:700px){.det{padding:0 14px 18px}}
+.det h2{margin:0 0 6px;font-size:20px}
+.det .price{font-size:20px;margin-bottom:12px}
+.chips span{display:inline-block;margin:0 6px 6px 0;padding:4px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px}
+.kv{font-size:14px;line-height:1.6;margin-top:8px}
+.kv b{color:var(--muted);font-weight:600}
+.close{float:right;border:0;background:none;color:var(--text);font-size:26px;cursor:pointer;padding:6px 12px}
+#chat{position:fixed;right:16px;bottom:16px;z-index:10;padding:12px 18px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="shopName"></h1>
+  <input id="q" type="search" placeholder="Tìm sản phẩm...">
+  <span class="links" id="links"></span>
+</header>
+<div id="tabs"></div>
+<div id="msg">Đang tải danh mục...</div>
+<div id="grid"></div>
+
+<div id="modal"><div class="box" id="box"></div></div>
+<a id="chat" target="_blank" rel="noopener">💬 Chat với shop</a>
+
+<script>
+/* ============ CẤU HÌNH – chỉ cần sửa phần này ============ */
+const CONFIG = {
+  SHOP_NAME: "PUNA SHOP",
+  SHEET_ID:  "1g76T98FvcgcEPGC9xkcT6TY7KN7TqupGroXj_plvUlM",   // Google Sheet danh mục hàng
+  SHEET_PUB: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRiGTL8Vz-NEno9EkSX_f0qTov3WNE6ntD4H7sS7eRX0u-Ii-q0vAcjlwmZ7Nh9zb1uq6P3x4bLGYeR/pub?output=csv", // link "Xuất bản lên web" dạng CSV (ưu tiên dùng)
+  FOLDER_ID: "1mEPjgL-3awp_scK8fDcWowOPaQeDAtjY",   // Folder Google Drive chứa hình/video
+  API_KEY:   "AIzaSyBQQeDzkA1OeuVz_tw0WL7YX2fnYzdA8Go",                                     // Google API key (xem hướng dẫn) – cần để đọc Drive
+  FACEBOOK:  "",   // dán link Facebook
+  ZALO:      "",   // dán link Zalo (vd https://zalo.me/0123456789)
+  MESSENGER: ""    // dán link Messenger (vd https://m.me/tenpage)
+};
+/* ======================================================== */
+
+const $ = id => document.getElementById(id);
+// cho phép dán cả link đầy đủ hoặc chỉ ID
+const getId = s => { const m = String(s).match(/\/d\/([\w-]+)|\/folders\/([\w-]+)|[?&]id=([\w-]+)/); return m ? (m[1]||m[2]||m[3]) : String(s).trim(); };
+CONFIG.SHEET_ID = getId(CONFIG.SHEET_ID); CONFIG.FOLDER_ID = getId(CONFIG.FOLDER_ID);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+
+let products = [];          // {name, price, group, size, extra:{}}
+let folders = new Map();    // tên chuẩn hoá -> folderId
+let mediaCache = new Map(); // folderId -> Promise<files[]>
+let activeGroup = "Tất cả";
+
+/* ---------- Giao diện cơ bản ---------- */
+$("shopName").textContent = CONFIG.SHOP_NAME;
+document.title = CONFIG.SHOP_NAME + " – Catalog sản phẩm";
+$("links").innerHTML = [["Facebook",CONFIG.FACEBOOK],["Zalo",CONFIG.ZALO],["Messenger",CONFIG.MESSENGER]]
+  .filter(x=>x[1]).map(x=>`<a href="${esc(x[1])}" target="_blank" rel="noopener">${x[0]}</a>`).join("");
+$("chat").href = CONFIG.MESSENGER || CONFIG.ZALO || CONFIG.FACEBOOK || "#";
+
+function say(html, isErr){ const m=$("msg"); m.innerHTML=html; m.className=isErr?"err":""; m.style.display=html?"block":"none"; }
+
+/* ---------- Đọc Google Sheet (CSV) ---------- */
+function parseCSV(t){
+  const rows=[]; let r=[], c="", q=false;
+  for(let i=0;i<t.length;i++){
+    const ch=t[i];
+    if(q){ if(ch==='"'){ if(t[i+1]==='"'){c+='"';i++;} else q=false; } else c+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===','){ r.push(c); c=""; }
+    else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&t[i+1]==='\n') i++; r.push(c); c=""; rows.push(r); r=[]; }
+    else c+=ch;
+  }
+  if(c!==""||r.length){ r.push(c); rows.push(r); }
+  return rows;
+}
+const num = v => parseFloat(String(v).replace(/[^\d.]/g,"")) || 0;
+
+// Cách 1: nạp bằng thẻ script (không bị chặn CORS khi mở file từ máy)
+function jsonpRows(){
+  return new Promise((resolve,reject)=>{
+    const cb = "__sheetCb" + Date.now(), sc = document.createElement("script");
+    const t = setTimeout(()=>{ sc.remove(); reject(new Error("Hết thời gian chờ – Sheet chưa chia sẻ 'Bất kỳ ai có đường liên kết'?")); }, 12000);
+    window[cb] = j => {
+      clearTimeout(t); sc.remove();
+      if(j.status === "error") return reject(new Error((j.errors && j.errors[0] && (j.errors[0].detailed_message || j.errors[0].message)) || "sheet error"));
+      const head = j.table.cols.map(c => (c.label || "").trim());
+      const body = j.table.rows.map(r => (r.c||[]).map(c => c ? String(c.f ?? c.v ?? "") : ""));
+      resolve(head.some(Boolean) ? [head, ...body] : body);
+    };
+    sc.onerror = () => { clearTimeout(t); reject(new Error("Không tải được script từ Google")); };
+    sc.src = `https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cb}&headers=1`;
+    document.head.appendChild(sc);
+  });
+}
+// Cách 2 (dự phòng): đọc link CSV đã xuất bản
+async function csvRows(){
+  const url = CONFIG.SHEET_PUB || `https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/gviz/tq?tqx=out:csv`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error("HTTP " + res.status);
+  return parseCSV(await res.text());
+}
+async function loadSheet(){
+  let rows;
+  try{ rows = await jsonpRows(); }
+  catch(e1){ try{ rows = await csvRows(); } catch(e2){ throw new Error(e1.message + " | " + e2.message); } }
+  let h = rows.findIndex(r => r.some(c => /^(tên|ten|name|sản phẩm|san pham)/i.test(c.trim())));
+  if(h < 0) h = 0;
+  const head = rows[h].map(c => c.trim());
+  const col = re => head.findIndex(c => re.test(c));
+  const iName = col(/tên|ten|name|sản phẩm|san pham/i), iPrice = col(/giá|gia|price/i),
+        iVar = col(/biến thể|bien the|variant|màu|mau/i), iCode = col(/mã|ma hang|code|sku/i),
+        iGroup = col(/nhóm|nhom|danh mục|danh muc|loại|loai|category|group/i),
+        iSize = col(/size|kích|kich|quy cách|quy cach/i);
+  if(iName < 0) throw new Error("Không tìm thấy cột 'Tên sản phẩm' trong Google Sheet");
+  const map = new Map();
+  rows.slice(h+1).filter(r => (r[iName]||"").trim()).forEach(r => {
+    const name = r[iName].trim(), key = norm(name);
+    if(!map.has(key)){
+      const extra = {};
+      head.forEach((k,i)=>{ if(k && ![iName,iPrice,iVar,iCode,iGroup,iSize].includes(i) && (r[i]||"").trim()) extra[k]=r[i].trim(); });
+      map.set(key, { name, group: iGroup>=0 ? (r[iGroup]||"").trim() : "", size: iSize>=0 ? (r[iSize]||"") : "", extra, variants: [] });
+    }
+    map.get(key).variants.push({ v: iVar>=0 ? (r[iVar]||"").trim() : "", price: iPrice>=0 ? (r[iPrice]||"").trim() : "", code: iCode>=0 ? (r[iCode]||"").trim() : "" });
+  });
+  products = [...map.values()].map(p => {
+    const prices = p.variants.map(v=>v.price).filter(x=>num(x)>0);
+    const uniq = [...new Set(prices)];
+    p.price = !uniq.length ? "Liên hệ" : uniq.length===1 ? uniq[0] : "Từ " + prices.sort((a,b)=>num(a)-num(b))[0];
+    return p;
+  });
+}
+
+/* ---------- Đọc Google Drive ---------- */
+async function driveList(q, fields){
+  let out=[], token="";
+  do{
+    const u = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent("nextPageToken,files("+fields+")")}&pageSize=1000&orderBy=name&key=${CONFIG.API_KEY}` + (token?`&pageToken=${token}`:"");
+    const r = await fetch(u);
+    if(!r.ok) throw new Error("drive " + r.status);
+    const j = await r.json(); out = out.concat(j.files||[]); token = j.nextPageToken||"";
+  }while(token);
+  return out;
+}
+async function loadFolders(){
+  const list = await driveList(`'${CONFIG.FOLDER_ID}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`, "id,name");
+  list.forEach(f => folders.set(norm(f.name), f.id));
+}
+function getMedia(folderId){
+  if(!mediaCache.has(folderId))
+    mediaCache.set(folderId, driveList(`'${folderId}' in parents and trashed=false and (mimeType contains 'image/' or mimeType contains 'video/')`, "id,name,mimeType").catch(()=>[]));
+  return mediaCache.get(folderId);
+}
+const imgUrl = (id, w=800) => `https://drive.google.com/thumbnail?id=${id}&sz=w${w}`;
+
+/* ---------- Hiển thị ---------- */
+function renderTabs(){
+  const groups = ["Tất cả", ...new Set(products.map(p=>p.group).filter(Boolean))];
+  $("tabs").innerHTML = groups.length>2 ? groups.map(g=>`<button class="${g===activeGroup?"on":""}" data-g="${esc(g)}">${esc(g)}</button>`).join("") : "";
+}
+$("tabs").addEventListener("click", e=>{ const b=e.target.closest("button"); if(b){ activeGroup=b.dataset.g; renderTabs(); renderGrid(); } });
+$("q").addEventListener("input", renderGrid);
+
+const io = "IntersectionObserver" in window ? new IntersectionObserver(es=>es.forEach(async en=>{
+  if(!en.isIntersecting) return; io.unobserve(en.target);
+  const el = en.target, fid = folders.get(norm(el.dataset.name));
+  if(!fid){ el.textContent="Chưa có hình"; return; }
+  const imgs = (await getMedia(fid)).filter(f=>f.mimeType.startsWith("image/"));
+  if(imgs.length) el.innerHTML = `<img loading="lazy" src="${imgUrl(imgs[0].id,500)}" alt="">`;
+  else el.textContent = "Chưa có hình";
+}),{rootMargin:"200px"}) : null;
+
+function renderGrid(){
+  const kw = norm($("q").value);
+  const list = products.map((p,i)=>({p,i})).filter(({p}) => (activeGroup==="Tất cả"||p.group===activeGroup) && (!kw || norm(p.name).includes(kw)));
+  $("grid").innerHTML = list.map(({p,i})=>`
+    <div class="card" data-i="${i}">
+      <div class="thumb" data-name="${esc(p.name)}">${CONFIG.API_KEY?"…":"📦"}</div>
+      <div class="info"><div class="name">${esc(p.name)}</div><div class="price">${esc(p.price)}</div></div>
+    </div>`).join("") || "";
+  if(!list.length) say("Không tìm thấy sản phẩm phù hợp.");
+  else if(CONFIG.API_KEY) say("");
+  if(CONFIG.API_KEY && io) document.querySelectorAll(".thumb").forEach(t=>io.observe(t));
+}
+$("grid").addEventListener("click", e=>{ const c=e.target.closest(".card"); if(c) openProduct(products[+c.dataset.i]); });
+
+async function openProduct(p){
+  const sizes = p.size.split(/[,;\/\n]+/).map(s=>s.trim()).filter(Boolean);
+  const kv = Object.entries(p.extra).map(([k,v])=>`<div><b>${esc(k)}:</b> ${esc(v)}</div>`).join("");
+  $("box").innerHTML = `
+    <div class="gal"><div class="main" id="main">Đang tải hình...</div><div class="thumbs" id="thumbs"></div></div>
+    <div class="det"><button class="close" id="x">×</button>
+      <h2>${esc(p.name)}</h2><div class="price">${esc(p.price)}</div>
+      ${p.variants.some(v=>v.v)?`<div class="kv"><b>Phân loại:</b></div><div class="chips">${p.variants.map(v=>`<span>${esc(v.v||"Mặc định")}${num(v.price)?" – "+esc(v.price):""}</span>`).join("")}</div>`:""}
+      ${p.group?`<div class="kv"><b>Nhóm:</b> ${esc(p.group)}</div>`:""}
+      ${sizes.length?`<div class="kv"><b>Size:</b></div><div class="chips">${sizes.map(s=>`<span>${esc(s)}</span>`).join("")}</div>`:""}
+      <div class="kv">${kv}</div>
+    </div>`;
+  $("modal").classList.add("open");
+  $("x").onclick = closeModal;
+
+  const fid = folders.get(norm(p.name));
+  if(!CONFIG.API_KEY){ $("main").innerHTML = "Chưa cấu hình API_KEY để đọc hình từ Drive"; return; }
+  if(!fid){ $("main").innerHTML = `Chưa có folder tên<br>"${esc(p.name)}" trên Drive`; return; }
+  const files = await getMedia(fid);
+  if(!files.length){ $("main").textContent = "Folder chưa có hình/video"; return; }
+  const show = i => {
+    const f = files[i];
+    $("main").innerHTML = f.mimeType.startsWith("video/")
+      ? `<iframe src="https://drive.google.com/file/d/${f.id}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`
+      : `<img src="${imgUrl(f.id,1200)}" alt="">`;
+    [...$("thumbs").children].forEach((t,k)=>t.classList.toggle("on",k===i));
+  };
+  $("thumbs").innerHTML = files.map(f=>`<div>${f.mimeType.startsWith("video/")?"▶️":`<img loading="lazy" src="${imgUrl(f.id,160)}" alt="">`}</div>`).join("");
+  [...$("thumbs").children].forEach((t,i)=>t.onclick=()=>show(i));
+  show(0);
+}
+function closeModal(){ $("modal").classList.remove("open"); $("box").innerHTML=""; }
+$("modal").addEventListener("click", e=>{ if(e.target.id==="modal") closeModal(); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); });
+
+/* ---------- Khởi động ---------- */
+(async function init(){
+  try{
+    await loadSheet();
+  }catch(e){
+    say(`Không đọc được Google Sheet. Hãy kiểm tra:<br>1) File phải là <b>Google Sheets</b>.<br>2) Đã <i>Tệp → Chia sẻ → Xuất bản lên web</i> và dán link CSV vào <b>SHEET_PUB</b>.<br><small>${esc(e.message||"")}</small>`, true);
+    return;
+  }
+  renderTabs(); renderGrid();
+  if(!CONFIG.API_KEY){
+    say("Đã đọc được danh mục từ Google Sheet ✅ — nhưng chưa có <b>API_KEY</b> nên chưa hiện được hình/video từ Drive (xem hướng dẫn tạo API key).");
+    return;
+  }
+  try{ await loadFolders(); renderGrid(); }
+  catch(e){ say(`Không đọc được folder Drive (${esc(e.message)}). Kiểm tra API key đã bật <b>Google Drive API</b> và folder chia sẻ <i>Bất kỳ ai có đường liên kết</i>.`, true); }
+})();
+</script>
+</body>
+</html>
